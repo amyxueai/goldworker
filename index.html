@@ -1,0 +1,583 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>黄金挖矿 H5</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #1a2a6c, #16222a 60%, #04040c);
+      color: #f8f9fa;
+      padding: 20px;
+    }
+    .game-shell {
+      width: min(980px, 100%);
+      background: rgba(11, 15, 31, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      padding: 24px;
+      backdrop-filter: blur(6px);
+    }
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .hud-block {
+      flex: 1 1 160px;
+      padding: 14px 18px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .hud-block strong {
+      font-size: 1.5rem;
+      display: block;
+    }
+    .label {
+      font-size: 0.9rem;
+      color: #9ea7ff;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      flex: 1 1 320px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 12px 26px;
+      font-size: 1rem;
+      font-weight: 600;
+      background: linear-gradient(135deg, #ffb347, #ffcc33);
+      color: #2b1900;
+      cursor: pointer;
+      box-shadow: 0 10px 18px rgba(255, 196, 57, 0.35);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    button:not(:disabled):active {
+      transform: scale(0.98);
+    }
+    .btn-secondary {
+      background: linear-gradient(135deg, #6dc4ff, #4389ff);
+      color: #031833;
+      box-shadow: 0 10px 18px rgba(75, 140, 255, 0.35);
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f4f6ff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: none;
+    }
+    .btn-ghost:not(:disabled):hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .actions button {
+      flex: 1 1 120px;
+      min-width: 120px;
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+      max-height: 520px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      background: linear-gradient(#2d3561 0%, #42378f 40%, #6f0000 100%);
+    }
+    .status-line {
+      margin-top: 14px;
+      font-size: 1.05rem;
+      color: #ffe599;
+      min-height: 1.4em;
+    }
+    .tips {
+      margin-top: 18px;
+      font-size: 0.9rem;
+      color: #cfd3f9;
+      line-height: 1.5;
+    }
+    .timebar {
+      position: relative;
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .timebar-fill {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, #31d2f2, #4df0c8);
+      width: 100%;
+      transition: width 0.25s linear, background 0.25s linear;
+    }
+    .timebar-fill.danger {
+      background: linear-gradient(90deg, #ff5f6d, #ffc371);
+    }
+    @media (max-width: 720px) {
+      .hud {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .actions {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="hud">
+      <div class="hud-block">
+        <span class="label">分数</span>
+        <strong id="score">0</strong>
+      </div>
+      <div class="hud-block">
+        <span class="label">目标分数</span>
+        <strong id="goal">1200</strong>
+      </div>
+      <div class="hud-block">
+        <span class="label">剩余时间</span>
+        <strong><span id="timer">60</span>s</strong>
+        <div class="timebar">
+          <div id="timeFill" class="timebar-fill"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="startBtn" type="button">开始挖矿</button>
+        <button id="pauseBtn" type="button" class="btn-secondary" disabled>暂停</button>
+        <button id="resetBtn" type="button" class="btn-ghost">重置</button>
+      </div>
+    </header>
+
+    <canvas id="gameCanvas" width="900" height="540"></canvas>
+    <p id="status" class="status-line">点击开始，360° 摆动钩爪收集黄金！</p>
+
+    <section class="tips">
+      <strong>玩法提示：</strong>
+      点击或触摸画布即可抛出钩爪，现可 360° 自由旋转。越大的金块越值钱，但会拖慢回收速度，善用时间达成目标。
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const scoreEl = document.getElementById('score');
+      const goalEl = document.getElementById('goal');
+      const timerEl = document.getElementById('timer');
+      const statusEl = document.getElementById('status');
+      const startBtn = document.getElementById('startBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const timeFill = document.getElementById('timeFill');
+
+      const origin = { x: canvas.width / 2, y: 70 };
+      const baseLength = 90;
+      const swingSpeed = 0.9;
+      const extendSpeed = 9;
+      const retractSpeed = 6;
+
+      let angle = -90;
+      let ropeLength = baseLength;
+      let hookState = 'idle';
+
+      let score = 0;
+      let targetScore = 1200;
+      let timeLeft = 60;
+      let gameRunning = false;
+      let gamePaused = false;
+
+      let timerId = null;
+      let attachedPiece = null;
+      let goldPieces = [];
+
+      function stopTimer() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function rand(min, max) {
+        return Math.random() * (max - min) + min;
+      }
+
+      function generateGold() {
+        const templates = [
+          { size: 18, value: 60, weight: 1 },
+          { size: 26, value: 110, weight: 1.8 },
+          { size: 32, value: 160, weight: 2.5 },
+          { size: 42, value: 260, weight: 3.8 },
+          { size: 55, value: 420, weight: 5 }
+        ];
+        const pieces = [];
+        const desired = 16;
+        let guard = 0;
+
+        while (pieces.length < desired && guard < 200) {
+          guard++;
+          const tpl = templates[Math.floor(Math.random() * templates.length)];
+          const candidate = {
+            x: rand(60, canvas.width - 60),
+            y: rand(210, canvas.height - 60),
+            size: tpl.size,
+            value: tpl.value,
+            weight: tpl.weight,
+            state: 'ground'
+          };
+
+          const overlaps = pieces.some(p => {
+            const dist = Math.hypot(p.x - candidate.x, p.y - candidate.y);
+            return dist < p.size + candidate.size + 10;
+          });
+
+          if (!overlaps) {
+            pieces.push(candidate);
+          }
+        }
+
+        return pieces;
+      }
+
+      function updateHud() {
+        scoreEl.textContent = score;
+        goalEl.textContent = targetScore;
+        timerEl.textContent = timeLeft;
+        const percent = Math.max(0, Math.min(100, (timeLeft / 60) * 100));
+        timeFill.style.width = percent + '%';
+        timeFill.classList.toggle('danger', percent < 25);
+      }
+
+      function startGame() {
+        score = 0;
+        timeLeft = 60;
+        targetScore = 1200 + Math.floor(Math.random() * 400);
+        ropeLength = baseLength;
+        angle = -90;
+        hookState = 'swing';
+        attachedPiece = null;
+        goldPieces = generateGold();
+        gameRunning = true;
+        gamePaused = false;
+        statusEl.textContent = '点击画布抛出钩爪!';
+        startBtn.disabled = true;
+        pauseBtn.disabled = false;
+        pauseBtn.textContent = '暂停';
+        updateHud();
+
+        stopTimer();
+        timerId = setInterval(() => {
+          if (!gameRunning || gamePaused) return;
+          timeLeft -= 1;
+          if (timeLeft <= 0) {
+            timeLeft = 0;
+            updateHud();
+            endGame();
+          } else {
+            updateHud();
+          }
+        }, 1000);
+      }
+
+      function endGame() {
+        if (!gameRunning) return;
+        gameRunning = false;
+        gamePaused = false;
+        startBtn.disabled = false;
+        pauseBtn.disabled = true;
+        pauseBtn.textContent = '暂停';
+        hookState = 'idle';
+        if (attachedPiece && attachedPiece.state === 'carried') {
+          attachedPiece.state = 'ground';
+        }
+        attachedPiece = null;
+        stopTimer();
+        if (score >= targetScore) {
+          statusEl.textContent = '恭喜！达成目标分数，成功掘到宝藏!';
+        } else {
+          statusEl.textContent = '时间到，未达成目标，下次再接再厉!';
+        }
+      }
+
+      function fireHook() {
+        if (!gameRunning || gamePaused) return;
+        if (hookState === 'swing') {
+          hookState = 'extend';
+          statusEl.textContent = '正在出击...';
+        }
+      }
+
+      function update() {
+        if (!gameRunning || gamePaused) return;
+
+        const rad = (angle * Math.PI) / 180;
+        const tipX = origin.x + Math.cos(rad) * ropeLength;
+        const tipY = origin.y + Math.sin(rad) * ropeLength;
+
+        if (hookState === 'swing') {
+          angle = (angle + swingSpeed) % 360;
+        } else if (hookState === 'extend') {
+          ropeLength += extendSpeed;
+
+          if (!attachedPiece) {
+            for (const piece of goldPieces) {
+              if (piece.state !== 'ground') continue;
+              const dist = Math.hypot(piece.x - tipX, piece.y - tipY);
+              if (dist <= piece.size + 12) {
+                attachedPiece = piece;
+                piece.state = 'carried';
+                statusEl.textContent = '抓到黄金! 收线中...';
+                break;
+              }
+            }
+          }
+
+          const hitBoundary =
+            tipX < 30 ||
+            tipX > canvas.width - 30 ||
+            tipY < 30 ||
+            tipY > canvas.height - 30 ||
+            ropeLength > canvas.height + 40;
+
+          if (hitBoundary || attachedPiece) {
+            hookState = 'retract';
+          }
+        } else if (hookState === 'retract') {
+          const slowdown = attachedPiece ? Math.min(3.5, attachedPiece.weight) : 0;
+          const speed = Math.max(2.2, retractSpeed - slowdown);
+          ropeLength -= speed;
+
+          if (attachedPiece) {
+            attachedPiece.x = tipX;
+            attachedPiece.y = tipY;
+          }
+
+          if (ropeLength <= baseLength) {
+            ropeLength = baseLength;
+            hookState = gameRunning ? 'swing' : 'idle';
+
+            if (attachedPiece) {
+              attachedPiece.state = 'collected';
+              score += attachedPiece.value;
+              statusEl.textContent = `赚到 ${attachedPiece.value} 金币!`;
+              attachedPiece = null;
+              updateHud();
+              if (score >= targetScore) {
+                endGame();
+              }
+            } else {
+              statusEl.textContent = '空手而归，再试一次!';
+            }
+          }
+        }
+      }
+
+      function drawBackground() {
+        ctx.fillStyle = '#0b1024';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const gradient = ctx.createLinearGradient(0, 180, 0, canvas.height);
+        gradient.addColorStop(0, '#2f1b0d');
+        gradient.addColorStop(1, '#120a05');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 180, canvas.width, canvas.height - 180);
+
+        ctx.fillStyle = '#23304f';
+        ctx.fillRect(0, 0, canvas.width, 180);
+      }
+
+      function drawGold() {
+        for (const piece of goldPieces) {
+          if (piece.state === 'collected') continue;
+          const gradient = ctx.createRadialGradient(
+            piece.x - piece.size / 3,
+            piece.y - piece.size / 3,
+            piece.size / 4,
+            piece.x,
+            piece.y,
+            piece.size
+          );
+          gradient.addColorStop(0, '#fff5b7');
+          gradient.addColorStop(0.4, '#ffd24c');
+          gradient.addColorStop(1, '#c99700');
+
+          ctx.fillStyle = gradient;
+          ctx.beginPath();
+          ctx.ellipse(piece.x, piece.y, piece.size + 4, piece.size, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.beginPath();
+          ctx.ellipse(
+            piece.x - piece.size / 3,
+            piece.y - piece.size / 3,
+            piece.size / 3,
+            piece.size / 4,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
+      }
+
+      function drawHook() {
+        const rad = (angle * Math.PI) / 180;
+        const tipX = origin.x + Math.cos(rad) * ropeLength;
+        const tipY = origin.y + Math.sin(rad) * ropeLength;
+
+        ctx.strokeStyle = '#f1f1f1';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(tipX, tipY);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(tipX, tipY);
+        ctx.rotate(rad + Math.PI / 2);
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.moveTo(-10, 0);
+        ctx.lineTo(10, 0);
+        ctx.lineTo(0, 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawMiner() {
+        ctx.save();
+        ctx.translate(origin.x, origin.y - 35);
+
+        // rope segment on top so双手贴合当前角度
+        const rad = (angle * Math.PI) / 180;
+        ctx.strokeStyle = '#fafafa';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 35);
+        ctx.lineTo(Math.cos(rad) * 18, 35 + Math.sin(rad) * 18);
+        ctx.stroke();
+
+        // body
+        ctx.fillStyle = '#ffe082';
+        ctx.fillRect(-20, 20, 40, 34);
+        ctx.fillStyle = '#4e342e';
+        ctx.fillRect(-20, 34, 40, 6);
+
+        // arms
+        ctx.strokeStyle = '#f5c49f';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-16, 28);
+        ctx.lineTo(-6, 36);
+        ctx.moveTo(16, 28);
+        ctx.lineTo(6, 36);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f5c49f';
+        ctx.beginPath();
+        ctx.arc(-6, 36, 3, 0, Math.PI * 2);
+        ctx.arc(6, 36, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // head
+        ctx.beginPath();
+        ctx.arc(0, 10, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // helmet
+        ctx.fillStyle = '#ffb300';
+        ctx.beginPath();
+        ctx.arc(0, 4, 16, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ffe082';
+        ctx.fillRect(-12, 4, 24, 4);
+        ctx.fillStyle = '#fff9c4';
+        ctx.beginPath();
+        ctx.arc(0, 2, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // legs
+        ctx.fillStyle = '#37474f';
+        ctx.fillRect(-16, 52, 32, 18);
+        ctx.fillStyle = '#263238';
+        ctx.fillRect(-16, 66, 32, 6);
+
+        ctx.restore();
+      }
+
+      function togglePause() {
+        if (!gameRunning) return;
+        gamePaused = !gamePaused;
+        pauseBtn.textContent = gamePaused ? '继续' : '暂停';
+        statusEl.textContent = gamePaused ? '游戏已暂停' : '继续挖矿！';
+      }
+
+      function resetGame() {
+        stopTimer();
+        score = 0;
+        timeLeft = 60;
+        targetScore = 1200;
+        ropeLength = baseLength;
+        angle = -90;
+        hookState = 'idle';
+        attachedPiece = null;
+        goldPieces = [];
+        gameRunning = false;
+        gamePaused = false;
+        startBtn.disabled = false;
+        pauseBtn.disabled = true;
+        pauseBtn.textContent = '暂停';
+        statusEl.textContent = '点击开始，360° 摆动钩爪收集黄金！';
+        updateHud();
+      }
+
+      function loop() {
+        drawBackground();
+        drawGold();
+        drawHook();
+        drawMiner();
+        update();
+        requestAnimationFrame(loop);
+      }
+
+      startBtn.addEventListener('click', startGame);
+      pauseBtn.addEventListener('click', togglePause);
+      resetBtn.addEventListener('click', resetGame);
+      canvas.addEventListener('pointerdown', fireHook);
+      loop();
+      resetGame();
+    })();
+  </script>
+</body>
+</html>
